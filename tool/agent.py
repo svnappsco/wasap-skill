@@ -30,6 +30,15 @@ def load_config():
     return cfg
 
 
+def save_config(cfg):
+    """Persist config back to config.json (atomic write)."""
+    cfg_path = os.path.join(HERE, "config.json")
+    tmp = cfg_path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, cfg_path)
+
+
 def load_persona(mode):
     mode = (mode or "sales").lower()
     if mode not in ("sales", "support"):

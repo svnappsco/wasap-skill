@@ -7,6 +7,8 @@
     python tool/cli.py agent <chat> [--mode sales|support] [--task T] [--dry-run]
     python tool/cli.py db    export [--file out.json]
     python tool/cli.py config show
+    python tool/cli.py config get <key>
+    python tool/cli.py config set <key> <value>   # e.g. auto_send true, llm.provider anthropic
 
 Results are JSON on stdout; logs on stderr; non-zero exit on failure.
 """
@@ -130,12 +132,64 @@ def cmd_db(args, cfg):
             out(data)
 
 
+def _mask(cfg):
+    cfg = json.loads(json.dumps(cfg))
+    if cfg.get("llm", {}).get("api_key"):
+        cfg["llm"]["api_key"] = "***"
+    return cfg
+
+
+def _coerce(v):
+    v = (v or "").strip()
+    low = v.lower()
+    if low in ("true", "yes", "on"):
+        return True
+    if low in ("false", "no", "off"):
+        return False
+    if low in ("null", "none", ""):
+        return None
+    try:
+        return int(v)
+    except ValueError:
+        pass
+    try:
+        return float(v)
+    except ValueError:
+        pass
+    return v
+
+
+def _get_path(obj, path):
+    cur = obj
+    for p in path.split("."):
+        if not isinstance(cur, dict) or p not in cur:
+            return None
+        cur = cur[p]
+    return cur
+
+
+def _set_path(obj, path, value):
+    parts = path.split(".")
+    cur = obj
+    for p in parts[:-1]:
+        if not isinstance(cur.get(p), dict):
+            cur[p] = {}
+        cur = cur[p]
+    cur[parts[-1]] = value
+
+
 def cmd_config(args, cfg):
-    if args.show:
-        cfg = json.loads(json.dumps(cfg))
-        if cfg.get("llm", {}).get("api_key"):
-            cfg["llm"]["api_key"] = "***"
-        out(cfg)
+    action = args.config_cmd or "show"
+    if action == "show":
+        out(_mask(cfg))
+    elif action == "get":
+        out({args.key: _get_path(cfg, args.key)})
+    elif action == "set":
+        _set_path(cfg, args.key, _coerce(args.value))
+        agent.save_config(cfg)
+        out(_mask(cfg))
+    else:
+        out(_mask(cfg))
 
 
 def main():
@@ -175,7 +229,10 @@ def main():
     d.set_defaults(fn=cmd_db)
 
     c = sub.add_parser("config", help="config utilities")
-    c.add_argument("show", nargs="?", default=None)
+    csub = c.add_subparsers(dest="config_cmd")
+    csub.add_parser("show").set_defaults(fn=cmd_config)
+    cg = csub.add_parser("get"); cg.add_argument("key"); cg.set_defaults(fn=cmd_config)
+    cs = csub.add_parser("set"); cs.add_argument("key"); cs.add_argument("value"); cs.set_defaults(fn=cmd_config)
     c.set_defaults(fn=cmd_config)
 
     args = p.parse_args()
