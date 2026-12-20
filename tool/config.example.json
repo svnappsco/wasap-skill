@@ -1,0 +1,21 @@
+{
+  "label_filter": "SVN APPS",
+  "data_dir": "data",
+  "auto_send": false,
+  "llm": {
+    "provider": "opencode",
+    "base_url": "http://localhost:11434/v1",
+    "model": "llama3.1",
+    "api_key": ""
+  },
+  "agent": {
+    "mode": "sales",
+    "max_context_messages": 30,
+    "max_replies_per_run": 3
+  },
+  "rules": {
+    "pricing": "",
+    "website": "",
+    "escalation": ""
+  }
+}

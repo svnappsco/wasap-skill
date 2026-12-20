@@ -1,0 +1,6 @@
+uiautomation>=2.0.29
+comtypes
+pyautogui
+Pillow
+pyperclip
+requests

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MS-WCRM — WhatsApp CRM</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <style>
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .msg-in { background: #f1f5f9; }
+    .msg-out { background: #dbeafe; }
+  </style>
+</head>
+<body class="bg-gray-100 text-gray-900 antialiased">
+
+  <!-- ============ AUTH SCREEN ============ -->
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center">
+    <div class="bg-white rounded-2xl shadow-lg p-8 w-full max-w-sm text-center">
+      <div class="text-4xl mb-2">💬</div>
+      <h1 class="text-xl font-bold">MS-WCRM</h1>
+      <p class="text-sm text-gray-500 mb-6">WhatsApp CRM for SVN Apps</p>
+      <button id="signin-btn" class="w-full flex items-center justify-center gap-2 bg-white border border-gray-300 rounded-lg px-4 py-2.5 hover:bg-gray-50 font-medium">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        Sign in with Google
+      </button>
+      <p id="auth-error" class="text-xs text-red-500 mt-3 hidden"></p>
+    </div>
+  </div>
+
+  <!-- ============ APP ============ -->
+  <div id="app" class="hidden">
+    <header class="bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between sticky top-0 z-30">
+      <div class="flex items-center gap-3">
+        <span class="text-xl">💬</span>
+        <h1 class="font-bold text-lg">MS-WCRM</h1>
+        <span class="text-xs text-gray-400 bg-gray-100 rounded px-2 py-0.5">SVN APPS</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <button id="refresh-btn" class="text-sm text-gray-500 hover:text-gray-700 border border-gray-200 rounded px-3 py-1.5">↻ Refresh</button>
+        <span id="user-name" class="text-sm text-gray-600"></span>
+        <img id="user-avatar" class="w-8 h-8 rounded-full" alt="" />
+        <button id="signout-btn" class="text-sm text-red-500 hover:text-red-700 border border-gray-200 rounded px-3 py-1.5">Sign out</button>
+      </div>
+    </header>
+
+    <main class="p-6 flex flex-col gap-6">
+      <!-- Stats -->
+      <section id="stats" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl p-4 shadow-sm"><p class="text-xs text-gray-400 uppercase tracking-wide">Total Leads</p><p id="stat-leads" class="text-2xl font-bold mt-1">0</p></div>
+        <div class="bg-white rounded-xl p-4 shadow-sm"><p class="text-xs text-gray-400 uppercase tracking-wide">Total Messages</p><p id="stat-messages" class="text-2xl font-bold mt-1">0</p></div>
+        <div class="bg-white rounded-xl p-4 shadow-sm"><p class="text-xs text-gray-400 uppercase tracking-wide">Active Today</p><p id="stat-active" class="text-2xl font-bold mt-1">0</p></div>
+        <div class="bg-white rounded-xl p-4 shadow-sm"><p class="text-xs text-gray-400 uppercase tracking-wide">Avg. Msgs / Lead</p><p id="stat-avg" class="text-2xl font-bold mt-1">0</p></div>
+      </section>
+
+      <!-- Leads table -->
+      <section class="bg-white rounded-xl shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+          <h2 class="font-semibold">Leads</h2>
+          <input id="search" placeholder="Search leads…" class="text-sm border border-gray-200 rounded-lg px-3 py-1.5 w-64 focus:outline-none focus:ring-2 focus:ring-blue-400" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="text-left text-xs text-gray-400 uppercase border-b border-gray-100">
+              <tr>
+                <th class="px-5 py-3 font-medium">Lead</th>
+                <th class="px-3 py-3 font-medium">Label</th>
+                <th class="px-3 py-3 font-medium">Last Message</th>
+                <th class="px-3 py-3 font-medium">Time</th>
+                <th class="px-3 py-3 font-medium text-right">Msgs</th>
+              </tr>
+            </thead>
+            <tbody id="leads-body" class="divide-y divide-gray-50"></tbody>
+          </table>
+        </div>
+        <p id="leads-empty" class="text-center text-gray-400 text-sm py-10 hidden">No leads yet. Run the sync tool.</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- ============ LEAD DETAIL DRAWER ============ -->
+  <div id="detail-backdrop" class="hidden fixed inset-0 bg-black/40 z-40"></div>
+
+  <aside id="detail-panel" class="hidden fixed inset-y-0 right-0 w-[88vw] max-w-[1150px] z-50 bg-white shadow-2xl flex flex-col">
+    <!-- header -->
+    <div class="px-5 py-3 border-b border-gray-200 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span id="detail-avatar" class="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-semibold"></span>
+        <div>
+          <h2 id="detail-name" class="font-semibold leading-tight"></h2>
+          <p id="detail-phone" class="text-xs text-gray-400"></p>
+        </div>
+        <div id="detail-labels" class="ml-2 flex gap-1"></div>
+      </div>
+      <button id="detail-close" class="text-gray-400 hover:text-gray-700 text-2xl leading-none px-2">×</button>
+    </div>
+
+    <!-- 3-column body -->
+    <div class="grid grid-cols-[1.15fr_0.85fr_0.9fr] divide-x divide-gray-200 flex-1 min-h-0">
+      <!-- Col 1: details + conversation -->
+      <div class="flex flex-col min-w-0">
+        <div class="px-4 py-3 border-b border-gray-100 bg-gray-50/60">
+          <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Client details</p>
+          <div id="detail-fields" class="mt-2 space-y-1.5 text-sm"></div>
+        </div>
+        <div class="px-4 py-2 border-b border-gray-100 flex items-center justify-between">
+          <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Conversation</p>
+          <span id="detail-msg-count" class="text-xs text-gray-400"></span>
+        </div>
+        <div id="detail-messages" class="flex-1 overflow-y-auto px-4 py-3 space-y-2"></div>
+      </div>
+
+      <!-- Col 2: comments -->
+      <div class="flex flex-col min-w-0">
+        <div class="px-4 py-3 border-b border-gray-100 bg-gray-50/60">
+          <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Comments</p>
+        </div>
+        <div id="detail-comments" class="flex-1 overflow-y-auto px-4 py-3 space-y-2"></div>
+        <form id="comment-form" class="px-4 py-3 border-t border-gray-100 flex gap-2">
+          <input id="comment-input" placeholder="Add a comment…" class="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400" />
+          <button class="bg-blue-600 text-white text-sm rounded-lg px-3 py-2 hover:bg-blue-700">Add</button>
+        </form>
+      </div>
+
+      <!-- Col 3: tasks & reminders -->
+      <div class="flex flex-col min-w-0">
+        <div class="px-4 py-3 border-b border-gray-100 bg-gray-50/60">
+          <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Tasks & Reminders</p>
+        </div>
+        <div id="detail-tasks" class="flex-1 overflow-y-auto px-4 py-3 space-y-2"></div>
+        <form id="task-form" class="px-4 py-3 border-t border-gray-100 flex gap-2">
+          <input id="task-input" placeholder="Task / reminder…" class="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+          <button class="bg-emerald-600 text-white text-sm rounded-lg px-3 py-2 hover:bg-emerald-700">Add</button>
+        </form>
+      </div>
+    </div>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>

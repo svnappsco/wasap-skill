@@ -1,0 +1,8 @@
+# local config / data (never commit)
+tool/config.json
+tool/data/
+*.pyc
+__pycache__/
+service-account.json
+output/
+crm/.firebase/
